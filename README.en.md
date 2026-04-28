@@ -3,35 +3,63 @@
 # Planner
 
 A local-only GUI task planner — manage TODOs with deadlines, priorities, and sub-steps as a native desktop app.
+**It does not run an HTTP server and is unreachable from the network.**
 
-> ⚠️ This README is in early scaffolding stage. Build commands and usage are filled in as implementation progresses.
+![status](https://img.shields.io/badge/status-active-brightgreen)
+![tauri](https://img.shields.io/badge/Tauri-1.x-blue)
+![license](https://img.shields.io/badge/license-TBD-lightgrey)
+
+---
+
+## Table of contents
+- [Features](#features)
+- [Security model](#security-model)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Run](#run)
+- [Development](#development)
+- [Testing](#testing)
+- [Build / distribute](#build--distribute)
+- [Data location](#data-location)
+- [Development principles](#development-principles)
+- [Directory layout](#directory-layout)
+- [License](#license)
 
 ## Features
+- ✅ **Add tasks** — title, description, optional due date, priority (1–99, lower = higher), optional sub-steps
+- ✏️ **Edit tasks** — all fields and steps
+- 🔀 **Sorting** — priority / due date / name (A→Z, Z→A) / creation order (newest, oldest)
+- ☑ **Toggle complete** — both tasks and individual steps; progress shown as `done/total`
+- 💾 **Persistence** — autosaved to a local SQLite DB; survives restarts and reloads
+- 🔒 **Local-only** — Tauri IPC only, no HTTP server, zero outbound network calls
 
-- ✅ Add tasks — title, description, optional due date, priority (1–99, lower = higher), optional sub-steps
-- ✏️ Edit tasks — all fields and steps
-- 🔀 Sorting — by name, creation order, priority, or due date
-- 💾 Persistence — autosaved to a local SQLite DB; survives restarts
-- 🔒 **Local-only** — no HTTP server, only Tauri IPC. Unreachable from the network
+## Security model
+| Item | Guarantee |
+|------|-----------|
+| Network exposure | **Zero** TCP/UDP ports (native Tauri IPC only) |
+| Tauri allowlist | `all=false` — every system API blocked by default |
+| CSP | `default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:` |
+| Auto updater | `updater.active=false` — no external update channel |
+| `withGlobalTauri` | `false` — no global `window.__TAURI__` exposure |
+| DB file | `~/.local/share/planner/planner.db`, mode **0600** |
+| Rust deps | `reqwest`/`hyper-tls`/`ureq`/`surf`/`curl` and other HTTP clients are **forbidden** |
+| `unsafe` blocks | 0 |
 
-## Security Model
-
-- **Zero** network ports exposed (Tauri native IPC only)
-- DB file: `~/.local/share/planner/planner.db`, permission `0600`
-- Minimal Tauri allowlist, CSP `default-src 'self'; connect-src 'none'`
-- Authentication: relies on OS user login (no in-app password)
+Automated check:
+```bash
+bash scripts/verify-security.sh
+# PASSED: 16 / 16 checks  (rises to 18/18 when the app is running)
+```
 
 ## Requirements
-
 | Item | Version |
 |------|---------|
-| OS | Linux (verified on Ubuntu 20.04 LTS), macOS, Windows |
+| OS | Linux (verified on Ubuntu 20.04 LTS) / macOS 11+ / Windows 10+ |
 | Node.js | ≥ 18 (verified with 25.9) |
 | Rust | ≥ 1.70 (verified with 1.95) |
 | Tauri | 1.x |
 
 ### Linux (Ubuntu/Debian) system packages
-
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
@@ -45,45 +73,103 @@ sudo apt-get install -y \
 ```
 
 ### Rust toolchain
-
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-## Install & Run
-
-> Work in progress. This section is updated as steps land.
-
+## Install
 ```bash
-# Install dependencies
+git clone <repo-url> planner
+cd planner
 npm install
-
-# Dev mode (Tauri dev — opens a window automatically)
-npm run tauri dev
-
-# Release build (produces a single binary)
-npm run tauri build
 ```
 
-Build outputs:
-- Linux: `src-tauri/target/release/bundle/`
-- macOS: `src-tauri/target/release/bundle/macos/`
-- Windows: `src-tauri\target\release\bundle\`
+## Run
+```bash
+# Dev mode (opens a Tauri window, hot-reload on source changes)
+npm run tauri dev
+```
 
-## Data Location
+> First run creates `~/.local/share/planner/` and `planner.db` with mode 0600.
 
+## Development
+- **Browser mode (fast UI iteration)** — without Tauri, the vite dev server alone activates `mockShim` (in-memory store backed by `localStorage`) so the UI works end-to-end:
+  ```bash
+  npm run dev
+  # → http://127.0.0.1:1420 — data persists across reloads (localStorage)
+  ```
+- In production Tauri builds, `mockShim` is **never loaded** thanks to a dynamic-import branch. Real data lives only in SQLite.
+
+## Testing
+```bash
+# Rust backend unit tests (28 tests: DB / repo / sorting / permissions)
+cd src-tauri && cargo test --no-default-features
+
+# TypeScript unit tests (18 tests: API mapping / Zustand store)
+npm test
+
+# E2E (Playwright) — auto-starts the vite dev server
+npm run test:e2e
+# One-time setup:
+# npx playwright install chromium
+
+# Security verification
+bash scripts/verify-security.sh
+```
+
+## Build / distribute
+```bash
+# Linux (.deb)
+npm run tauri build -- --bundles deb
+# → src-tauri/target/release/bundle/deb/planner_0.1.0_amd64.deb
+
+# All bundle formats (deb / rpm / AppImage / etc.)
+npm run tauri build
+```
+| OS | Output |
+|----|--------|
+| Linux | `src-tauri/target/release/bundle/{deb,rpm,appimage}/` |
+| macOS | `src-tauri/target/release/bundle/macos/Planner.app`, `dmg/` |
+| Windows | `src-tauri\target\release\bundle\msi\`, `nsis\` |
+
+## Data location
 | OS | Path |
 |----|------|
-| Linux | `~/.local/share/planner/planner.db` |
+| Linux | `${XDG_DATA_HOME:-$HOME/.local/share}/planner/planner.db` |
 | macOS | `~/Library/Application Support/planner/planner.db` |
 | Windows | `%APPDATA%\planner\planner.db` |
 
-## Development Principles
+## Development principles
+- **TDD** — failing test first, then production code. Every feature ships as a RED commit (failing test) followed by a GREEN commit (implementation).
+- **Korean commit messages** — one commit per work unit, in Korean (subject ≤ 80 chars, no trailing period).
+- **UI verification** — frontend changes are exercised through Playwright (or the `/playwright` MCP toolkit).
 
-- **TDD** — failing test first, then production code.
-- **Korean commit messages** — one commit per work unit, in Korean.
-- **UI verification** — frontend changes are exercised through Playwright.
+## Directory layout
+```
+planner/
+├─ src/                  # React + TS frontend
+│  ├─ components/        # SortBar / TaskList / TaskItem / TaskForm
+│  ├─ api.ts             # Tauri invoke wrappers
+│  ├─ store.ts           # Zustand state
+│  ├─ mockShim.ts        # Browser-mode IPC polyfill (dev only)
+│  └─ ...
+├─ src-tauri/            # Rust backend (Tauri 1.x)
+│  ├─ src/
+│  │  ├─ db.rs           # SQLite open + migrations + 0600 perms
+│  │  ├─ models.rs       # Task / Step / SortBy / inputs
+│  │  ├─ repo.rs         # CRUD business logic + unit tests
+│  │  ├─ commands.rs     # #[tauri::command] wrappers
+│  │  └─ main.rs
+│  ├─ Cargo.toml
+│  └─ tauri.conf.json    # allowlist / CSP / bundle config
+├─ tests/                # vitest unit tests
+├─ e2e/                  # Playwright E2E scenarios
+├─ scripts/
+│  └─ verify-security.sh # static + runtime security checks
+├─ playwright.config.ts
+├─ vite.config.ts
+└─ package.json
+```
 
 ## License
-
 TBD

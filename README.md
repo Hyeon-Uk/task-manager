@@ -92,6 +92,41 @@ npm run tauri dev
 
 > 처음 실행 시 `~/.local/share/planner/` 디렉터리와 `planner.db` 파일이 권한 0600으로 생성됩니다.
 
+## CLI에서 열기
+한 번 빌드해두면 어디서든 `planner` 한 줄로 GUI 를 열 수 있습니다.
+
+### 1) 사용자 설치 (sudo 불필요, 권장)
+```bash
+# 1. 빌드 (최초 1회 또는 코드 변경 후)
+npm run tauri build -- --bundles deb
+
+# 2. ~/.local/bin/planner 에 심볼릭 링크 등록
+npm run cli:install
+
+# 3. 어디서든 실행
+planner
+```
+- `~/.local/bin` 이 `$PATH` 에 없으면 안내가 출력됩니다 (`export PATH="$HOME/.local/bin:$PATH"`).
+- 다른 위치에 설치하려면 `PLANNER_INSTALL_DIR=/path npm run cli:install`.
+- 제거: `npm run cli:uninstall`.
+
+### 2) 시스템 전역 설치 (.deb, sudo 필요)
+데스크탑 메뉴에 등록하려면 .deb 패키지를 설치하세요.
+```bash
+npm run tauri build -- --bundles deb
+sudo dpkg -i src-tauri/target/release/bundle/deb/planner_0.1.0_amd64.deb
+planner          # 또는 GUI 메뉴에서 검색
+```
+제거: `sudo apt-get remove planner` 또는 `sudo dpkg -r planner`.
+
+### 3) 빌드된 바이너리 직접 실행
+설치 없이 한 번만 띄우려면:
+```bash
+npm start                              # = ./src-tauri/target/release/planner
+# 또는
+./src-tauri/target/release/planner
+```
+
 ## 개발
 - **브라우저 모드(빠른 UI 작업용)** — Tauri 없이 vite dev 서버만 띄우면 자동으로 `mockShim`(localStorage 기반 in-memory)이 활성화돼 UI를 그대로 사용할 수 있습니다.
   ```bash

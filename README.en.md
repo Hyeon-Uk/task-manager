@@ -92,6 +92,41 @@ npm run tauri dev
 
 > First run creates `~/.local/share/planner/` and `planner.db` with mode 0600.
 
+## Open from the CLI
+Once built, you can launch the GUI from anywhere with a single `planner` command.
+
+### 1) Per-user install (no sudo, recommended)
+```bash
+# 1. Build the binary (once, or after code changes)
+npm run tauri build -- --bundles deb
+
+# 2. Symlink into ~/.local/bin
+npm run cli:install
+
+# 3. Launch from anywhere
+planner
+```
+- If `~/.local/bin` isn't on `$PATH`, the script prints what to add (`export PATH="$HOME/.local/bin:$PATH"`).
+- Custom location: `PLANNER_INSTALL_DIR=/path npm run cli:install`.
+- Remove: `npm run cli:uninstall`.
+
+### 2) System-wide install (.deb, requires sudo)
+For desktop-menu integration:
+```bash
+npm run tauri build -- --bundles deb
+sudo dpkg -i src-tauri/target/release/bundle/deb/planner_0.1.0_amd64.deb
+planner          # or search from your desktop menu
+```
+Remove: `sudo apt-get remove planner` or `sudo dpkg -r planner`.
+
+### 3) Run the built binary directly
+For a one-off launch without installing:
+```bash
+npm start                              # = ./src-tauri/target/release/planner
+# or
+./src-tauri/target/release/planner
+```
+
 ## Development
 - **Browser mode (fast UI iteration)** — without Tauri, the vite dev server alone activates `mockShim` (in-memory store backed by `localStorage`) so the UI works end-to-end:
   ```bash

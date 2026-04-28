@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/tauri";
 import type {
   CreateTaskInput,
   SortBy,
@@ -7,47 +8,42 @@ import type {
   UpdateTaskInput,
 } from "./types";
 
-// RED stub: real implementation in next commit.
-function notImpl<T>(name: string): Promise<T> {
-  return Promise.reject(new Error(`api.${name}: GREEN phase`));
+export function listTasks(sortBy: SortBy, includeCompleted: boolean): Promise<Task[]> {
+  return invoke<Task[]>("list_tasks", { sortBy, includeCompleted });
 }
 
-export function listTasks(_sortBy: SortBy, _includeCompleted: boolean): Promise<Task[]> {
-  return notImpl("listTasks");
+export function createTask(input: CreateTaskInput): Promise<Task> {
+  return invoke<Task>("create_task", { input });
 }
 
-export function createTask(_input: CreateTaskInput): Promise<Task> {
-  return notImpl("createTask");
+export function getTask(id: number): Promise<Task> {
+  return invoke<Task>("get_task", { id });
 }
 
-export function getTask(_id: number): Promise<Task> {
-  return notImpl("getTask");
+export function updateTask(id: number, input: UpdateTaskInput): Promise<Task> {
+  return invoke<Task>("update_task", { id, input });
 }
 
-export function updateTask(_id: number, _input: UpdateTaskInput): Promise<Task> {
-  return notImpl("updateTask");
+export function deleteTask(id: number): Promise<void> {
+  return invoke<void>("delete_task", { id });
 }
 
-export function deleteTask(_id: number): Promise<void> {
-  return notImpl("deleteTask");
+export function toggleTaskCompleted(id: number): Promise<Task> {
+  return invoke<Task>("toggle_task_completed", { id });
 }
 
-export function toggleTaskCompleted(_id: number): Promise<Task> {
-  return notImpl("toggleTaskCompleted");
+export function addStep(taskId: number, content: string): Promise<Step> {
+  return invoke<Step>("add_step", { taskId, content });
 }
 
-export function addStep(_taskId: number, _content: string): Promise<Step> {
-  return notImpl("addStep");
+export function updateStep(id: number, input: UpdateStepInput): Promise<Step> {
+  return invoke<Step>("update_step", { id, input });
 }
 
-export function updateStep(_id: number, _input: UpdateStepInput): Promise<Step> {
-  return notImpl("updateStep");
+export function deleteStep(id: number): Promise<void> {
+  return invoke<void>("delete_step", { id });
 }
 
-export function deleteStep(_id: number): Promise<void> {
-  return notImpl("deleteStep");
-}
-
-export function reorderSteps(_taskId: number, _orderedStepIds: number[]): Promise<void> {
-  return notImpl("reorderSteps");
+export function reorderSteps(taskId: number, orderedStepIds: number[]): Promise<void> {
+  return invoke<void>("reorder_steps", { taskId, orderedStepIds });
 }

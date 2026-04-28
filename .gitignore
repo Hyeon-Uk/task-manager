@@ -1,0 +1,46 @@
+# Node / pnpm / npm
+node_modules/
+.pnpm-store/
+.npm/
+dist/
+dist-ssr/
+*.local
+
+# Vite
+.vite/
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# Rust / Cargo
+target/
+Cargo.lock.bak
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+coverage/
+playwright-report/
+test-results/
+.playwright/
+
+# OS
+Thumbs.db

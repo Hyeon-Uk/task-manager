@@ -1,0 +1,39 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - heading "📋 Planner" [level=1] [ref=e5]
+    - generic [ref=e6]:
+      - generic [ref=e7]: 정렬
+      - combobox "정렬" [ref=e8]:
+        - option "우선순위" [selected]
+        - option "마감일"
+        - option "이름 (A→Z)"
+        - option "이름 (Z→A)"
+        - option "최신 등록순"
+        - option "오래된 등록순"
+      - generic [ref=e9]:
+        - checkbox "완료 항목 포함" [checked] [ref=e10]
+        - text: 완료 항목 포함
+    - button "+ 새 할 일" [ref=e11] [cursor=pointer]
+  - generic [ref=e12]: 아직 등록된 할 일이 없습니다. 우측 상단에서 추가해 보세요.
+  - dialog [ref=e13]:
+    - generic [ref=e14]:
+      - heading "새 할 일" [level=2] [ref=e15]
+      - generic [ref=e16]:
+        - generic [ref=e17]: 제목
+        - textbox "제목" [active] [ref=e18]
+      - generic [ref=e19]:
+        - generic [ref=e20]: 설명 (선택)
+        - textbox "설명 (선택)" [ref=e21]
+      - generic [ref=e22]:
+        - generic [ref=e23]:
+          - text: 우선순위 (1~99, 낮을수록 높음)
+          - spinbutton "우선순위 (1~99, 낮을수록 높음)" [ref=e24]: "50"
+        - generic [ref=e25]:
+          - text: 마감일 (선택)
+          - textbox "마감일 (선택)" [ref=e26]
+      - generic [ref=e27]:
+        - generic [ref=e28]: 스텝 (선택)
+        - button "+ 스텝 추가" [ref=e30] [cursor=pointer]
+      - generic [ref=e31]:
+        - button "취소" [ref=e32] [cursor=pointer]
+        - button "추가" [disabled] [ref=e33] [cursor=pointer]

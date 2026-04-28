@@ -1,0 +1,42 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - heading "📋 Planner" [level=1] [ref=e5]
+    - generic [ref=e6]:
+      - generic [ref=e7]: 정렬
+      - combobox "정렬" [ref=e8]:
+        - option "우선순위" [selected]
+        - option "마감일"
+        - option "이름 (A→Z)"
+        - option "이름 (Z→A)"
+        - option "최신 등록순"
+        - option "오래된 등록순"
+      - generic [ref=e9]:
+        - checkbox "완료 항목 포함" [checked] [ref=e10]
+        - text: 완료 항목 포함
+    - button "+ 새 할 일" [ref=e11] [cursor=pointer]
+  - generic [ref=e12]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - checkbox "보안 점검 완료 토글" [ref=e39]
+        - button "보안 점검(1/1)" [expanded] [ref=e55] [cursor=pointer]:
+          - text: 보안 점검
+          - generic [ref=e41]: (1/1)
+        - generic [ref=e43]: P5
+        - generic [ref=e44]:
+          - button "편집" [ref=e45] [cursor=pointer]: ✏️
+          - button "삭제" [ref=e46] [cursor=pointer]: 🗑️
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - checkbox "requirements 검토 완료 토글" [checked] [ref=e49]
+          - generic [ref=e50]: requirements 검토
+          - button "스텝 삭제" [ref=e51] [cursor=pointer]: ✕
+        - generic [ref=e52]:
+          - textbox "새 스텝 추가…" [ref=e53]
+          - button "추가" [disabled] [ref=e54] [cursor=pointer]
+    - generic [ref=e102]:
+      - checkbox "DB 마이그레이션 완료 토글" [ref=e103]
+      - button "DB 마이그레이션" [ref=e104] [cursor=pointer]
+      - generic [ref=e106]: P30
+      - generic [ref=e107]:
+        - button "편집" [ref=e108] [cursor=pointer]: ✏️
+        - button "삭제" [ref=e109] [cursor=pointer]: 🗑️

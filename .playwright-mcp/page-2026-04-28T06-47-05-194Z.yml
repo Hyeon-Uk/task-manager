@@ -1,0 +1,40 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - heading "📋 Planner" [level=1] [ref=e5]
+    - generic [ref=e6]:
+      - generic [ref=e7]: 정렬
+      - combobox "정렬" [ref=e8]:
+        - option "우선순위" [selected]
+        - option "마감일"
+        - option "이름 (A→Z)"
+        - option "이름 (Z→A)"
+        - option "최신 등록순"
+        - option "오래된 등록순"
+      - generic [ref=e9]:
+        - checkbox "완료 항목 포함" [checked] [ref=e10]
+        - text: 완료 항목 포함
+    - button "+ 새 할 일" [ref=e11] [cursor=pointer]
+  - generic [ref=e12]:
+    - generic [ref=e14]:
+      - checkbox "50% 진행 task 완료 토글" [ref=e15]
+      - button "50% 진행 task(2/4)" [ref=e16] [cursor=pointer]:
+        - text: 50% 진행 task
+        - generic [ref=e17]: (2/4)
+      - generic [ref=e19]: P30
+      - generic [ref=e20]:
+        - button "편집" [ref=e21] [cursor=pointer]: ✏️
+        - button "삭제" [ref=e22] [cursor=pointer]: 🗑️
+    - generic [ref=e24]:
+      - checkbox "0% (스텝 없음) 완료 토글" [ref=e25]
+      - button "0% (스텝 없음)" [ref=e26] [cursor=pointer]
+      - generic [ref=e28]: P50
+      - generic [ref=e29]:
+        - button "편집" [ref=e30] [cursor=pointer]: ✏️
+        - button "삭제" [ref=e31] [cursor=pointer]: 🗑️
+    - generic [ref=e33]:
+      - checkbox "100% 완료된 task 완료 토글" [checked] [ref=e34]
+      - button "100% 완료된 task" [ref=e35] [cursor=pointer]
+      - generic [ref=e37]: P80
+      - generic [ref=e38]:
+        - button "편집" [ref=e39] [cursor=pointer]: ✏️
+        - button "삭제" [ref=e40] [cursor=pointer]: 🗑️

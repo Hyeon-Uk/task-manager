@@ -31,6 +31,13 @@ function isOverdue(due: string | null): boolean {
   return d.getTime() < Date.now();
 }
 
+function calculateProgress(task: Task): number {
+  if (task.completed) return 100;
+  if (task.steps.length === 0) return 0;
+  const done = task.steps.filter((s) => s.completed).length;
+  return Math.round((done / task.steps.length) * 100);
+}
+
 export default function TaskItem({
   task,
   onToggleCompleted,
@@ -43,6 +50,7 @@ export default function TaskItem({
   const [expanded, setExpanded] = useState(false);
   const [stepDraft, setStepDraft] = useState("");
   const due = formatDue(task.due_date);
+  const progress = calculateProgress(task);
 
   const handleAddStep = async () => {
     if (!stepDraft.trim()) return;
@@ -57,6 +65,12 @@ export default function TaskItem({
       data-task-id={task.id}
     >
       <div className="task-row-header">
+        <div
+          className="task-progress-fill"
+          data-testid="task-progress-fill"
+          style={{ width: `${progress}%` }}
+          aria-hidden="true"
+        />
         <input
           type="checkbox"
           data-testid="task-completed"
@@ -131,27 +145,44 @@ export default function TaskItem({
                 className={`step-row${s.completed ? " completed" : ""}`}
                 data-testid="step-row"
                 data-step-id={s.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onToggleStep(s)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onToggleStep(s);
+                  }
+                }}
+                aria-label={`${s.content} 완료 토글`}
               >
                 <input
                   type="checkbox"
                   data-testid="step-checkbox"
                   checked={s.completed}
                   onChange={() => onToggleStep(s)}
-                  aria-label={`${s.content} 완료 토글`}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`${s.content} 체크박스`}
                 />
                 <span className="step-content">{s.content}</span>
                 <button
                   type="button"
                   className="btn btn-ghost"
                   data-testid="step-delete-btn"
-                  onClick={() => onDeleteStep(s.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteStep(s.id);
+                  }}
                   aria-label="스텝 삭제"
                 >
                   ✕
                 </button>
               </div>
             ))}
-            <div className="step-add">
+            <div
+              className="step-add"
+              onClick={(e) => e.stopPropagation()}
+            >
               <input
                 data-testid="step-input"
                 value={stepDraft}

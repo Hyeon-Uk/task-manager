@@ -1,0 +1,17 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - heading "📋 Planner" [level=1] [ref=e5]
+    - generic [ref=e6]:
+      - generic [ref=e7]: 정렬
+      - combobox "정렬" [ref=e8]:
+        - option "우선순위" [selected]
+        - option "마감일"
+        - option "이름 (A→Z)"
+        - option "이름 (Z→A)"
+        - option "최신 등록순"
+        - option "오래된 등록순"
+      - generic [ref=e9]:
+        - checkbox "완료 항목 포함" [checked] [ref=e10]
+        - text: 완료 항목 포함
+    - button "+ 새 할 일" [ref=e11] [cursor=pointer]
+  - generic [ref=e12]: 아직 등록된 할 일이 없습니다. 우측 상단에서 추가해 보세요.

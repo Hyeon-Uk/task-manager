@@ -1,12 +1,9 @@
 //! Repository functions over a `rusqlite::Connection`.
-//!
-//! Test-first stub. Every function is `unimplemented!()` so the accompanying
-//! unit tests fail (RED phase of TDD). Real implementation lands in the next
-//! commit (GREEN phase).
 
 #![allow(dead_code)]
 
-use rusqlite::Connection;
+use chrono::{SecondsFormat, Utc};
+use rusqlite::{params, Connection, OptionalExtension, Row, ToSql};
 
 use crate::db::DbError;
 use crate::models::{CreateTaskInput, SortBy, Step, Task, UpdateStepInput, UpdateTaskInput};
@@ -23,60 +20,321 @@ pub enum RepoError {
     InvalidInput(String),
 }
 
-pub fn create_task(_conn: &Connection, _input: CreateTaskInput) -> Result<Task, RepoError> {
-    unimplemented!("create_task: GREEN phase")
+fn now_iso() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+fn validate_priority(p: i32) -> Result<(), RepoError> {
+    if !(1..=99).contains(&p) {
+        Err(RepoError::InvalidInput(format!(
+            "priority must be 1..=99, got {p}"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn map_task_row(row: &Row<'_>) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        description: row.get("description")?,
+        priority: row.get("priority")?,
+        due_date: row.get("due_date")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        completed: row.get::<_, i64>("completed")? != 0,
+        steps: vec![],
+    })
+}
+
+fn load_steps_for(conn: &Connection, task_id: i64) -> Result<Vec<Step>, RepoError> {
+    let mut stmt = conn.prepare(
+        "SELECT id, task_id, content, order_idx, completed
+         FROM steps WHERE task_id = ? ORDER BY order_idx",
+    )?;
+    let rows = stmt.query_map(params![task_id], |r| {
+        Ok(Step {
+            id: r.get(0)?,
+            task_id: r.get(1)?,
+            content: r.get(2)?,
+            order_idx: r.get(3)?,
+            completed: r.get::<_, i64>(4)? != 0,
+        })
+    })?;
+    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(Into::into)
+}
+
+pub fn create_task(conn: &Connection, input: CreateTaskInput) -> Result<Task, RepoError> {
+    if input.title.trim().is_empty() {
+        return Err(RepoError::InvalidInput("title must not be empty".into()));
+    }
+    validate_priority(input.priority)?;
+    let now = now_iso();
+    conn.execute(
+        "INSERT INTO tasks
+            (title, description, priority, due_date, created_at, updated_at, completed)
+         VALUES (?, ?, ?, ?, ?, ?, 0)",
+        params![
+            input.title.trim(),
+            input.description,
+            input.priority,
+            input.due_date,
+            now,
+            now
+        ],
+    )?;
+    let task_id = conn.last_insert_rowid();
+    for (idx, content) in input.steps.iter().enumerate() {
+        if content.trim().is_empty() {
+            continue;
+        }
+        conn.execute(
+            "INSERT INTO steps (task_id, content, order_idx, completed) VALUES (?, ?, ?, 0)",
+            params![task_id, content.trim(), idx as i32],
+        )?;
+    }
+    get_task(conn, task_id)
+}
+
+pub fn get_task(conn: &Connection, id: i64) -> Result<Task, RepoError> {
+    let mut task = conn
+        .query_row(
+            "SELECT id, title, description, priority, due_date, created_at, updated_at, completed
+             FROM tasks WHERE id = ?",
+            params![id],
+            map_task_row,
+        )
+        .optional()?
+        .ok_or_else(|| RepoError::NotFound(format!("task {id}")))?;
+    task.steps = load_steps_for(conn, id)?;
+    Ok(task)
+}
+
+pub fn delete_task(conn: &Connection, id: i64) -> Result<(), RepoError> {
+    let n = conn.execute("DELETE FROM tasks WHERE id = ?", params![id])?;
+    if n == 0 {
+        return Err(RepoError::NotFound(format!("task {id}")));
+    }
+    Ok(())
 }
 
 pub fn update_task(
-    _conn: &Connection,
-    _id: i64,
-    _input: UpdateTaskInput,
+    conn: &Connection,
+    id: i64,
+    input: UpdateTaskInput,
 ) -> Result<Task, RepoError> {
-    unimplemented!("update_task: GREEN phase")
-}
+    if let Some(p) = input.priority {
+        validate_priority(p)?;
+    }
+    if let Some(t) = input.title.as_deref() {
+        if t.trim().is_empty() {
+            return Err(RepoError::InvalidInput("title must not be empty".into()));
+        }
+    }
+    let mut sets: Vec<&str> = Vec::new();
+    let mut values: Vec<Box<dyn ToSql>> = Vec::new();
+    if let Some(t) = input.title {
+        sets.push("title = ?");
+        values.push(Box::new(t.trim().to_string()));
+    }
+    if let Some(d) = input.description {
+        sets.push("description = ?");
+        values.push(Box::new(d));
+    }
+    if let Some(p) = input.priority {
+        sets.push("priority = ?");
+        values.push(Box::new(p));
+    }
+    if input.clear_due_date {
+        sets.push("due_date = NULL");
+    } else if let Some(dd) = input.due_date {
+        sets.push("due_date = ?");
+        values.push(Box::new(dd));
+    }
+    if let Some(c) = input.completed {
+        sets.push("completed = ?");
+        values.push(Box::new(c as i32));
+    }
+    if sets.is_empty() {
+        return get_task(conn, id);
+    }
+    sets.push("updated_at = ?");
+    values.push(Box::new(now_iso()));
 
-pub fn delete_task(_conn: &Connection, _id: i64) -> Result<(), RepoError> {
-    unimplemented!("delete_task: GREEN phase")
-}
+    let sql = format!("UPDATE tasks SET {} WHERE id = ?", sets.join(", "));
+    values.push(Box::new(id));
 
-pub fn get_task(_conn: &Connection, _id: i64) -> Result<Task, RepoError> {
-    unimplemented!("get_task: GREEN phase")
+    let refs: Vec<&dyn ToSql> = values.iter().map(|b| b.as_ref()).collect();
+    let n = conn.execute(&sql, refs.as_slice())?;
+    if n == 0 {
+        return Err(RepoError::NotFound(format!("task {id}")));
+    }
+    get_task(conn, id)
 }
 
 pub fn list_tasks(
-    _conn: &Connection,
-    _sort_by: SortBy,
-    _include_completed: bool,
+    conn: &Connection,
+    sort_by: SortBy,
+    include_completed: bool,
 ) -> Result<Vec<Task>, RepoError> {
-    unimplemented!("list_tasks: GREEN phase")
+    let where_clause = if include_completed {
+        ""
+    } else {
+        "WHERE completed = 0"
+    };
+    let order_by = match sort_by {
+        SortBy::Name => "title COLLATE NOCASE ASC",
+        SortBy::NameDesc => "title COLLATE NOCASE DESC",
+        SortBy::CreatedAsc => "created_at ASC, id ASC",
+        SortBy::CreatedDesc => "created_at DESC, id DESC",
+        SortBy::Priority => "priority ASC, created_at ASC",
+        SortBy::DueDate => "due_date IS NULL, due_date ASC, created_at ASC",
+    };
+    let sql = format!(
+        "SELECT id, title, description, priority, due_date, created_at, updated_at, completed
+         FROM tasks {where_clause} ORDER BY {order_by}"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], map_task_row)?;
+    let mut out = Vec::new();
+    for r in rows {
+        let mut task = r?;
+        task.steps = load_steps_for(conn, task.id)?;
+        out.push(task);
+    }
+    Ok(out)
 }
 
-pub fn toggle_task_completed(_conn: &Connection, _id: i64) -> Result<Task, RepoError> {
-    unimplemented!("toggle_task_completed: GREEN phase")
+pub fn toggle_task_completed(conn: &Connection, id: i64) -> Result<Task, RepoError> {
+    let current: i64 = conn
+        .query_row(
+            "SELECT completed FROM tasks WHERE id = ?",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| RepoError::NotFound(format!("task {id}")))?;
+    let new_val = if current == 0 { 1 } else { 0 };
+    conn.execute(
+        "UPDATE tasks SET completed = ?, updated_at = ? WHERE id = ?",
+        params![new_val, now_iso(), id],
+    )?;
+    get_task(conn, id)
 }
 
-pub fn add_step(_conn: &Connection, _task_id: i64, _content: &str) -> Result<Step, RepoError> {
-    unimplemented!("add_step: GREEN phase")
+pub fn add_step(conn: &Connection, task_id: i64, content: &str) -> Result<Step, RepoError> {
+    if content.trim().is_empty() {
+        return Err(RepoError::InvalidInput(
+            "step content must not be empty".into(),
+        ));
+    }
+    let task_exists: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM tasks WHERE id = ?",
+            params![task_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if task_exists.is_none() {
+        return Err(RepoError::NotFound(format!("task {task_id}")));
+    }
+    let next_idx: i32 = conn.query_row(
+        "SELECT COALESCE(MAX(order_idx) + 1, 0) FROM steps WHERE task_id = ?",
+        params![task_id],
+        |r| r.get(0),
+    )?;
+    conn.execute(
+        "INSERT INTO steps (task_id, content, order_idx, completed) VALUES (?, ?, ?, 0)",
+        params![task_id, content.trim(), next_idx],
+    )?;
+    Ok(Step {
+        id: conn.last_insert_rowid(),
+        task_id,
+        content: content.trim().to_string(),
+        order_idx: next_idx,
+        completed: false,
+    })
+}
+
+fn get_step(conn: &Connection, id: i64) -> Result<Step, RepoError> {
+    conn.query_row(
+        "SELECT id, task_id, content, order_idx, completed FROM steps WHERE id = ?",
+        params![id],
+        |r| {
+            Ok(Step {
+                id: r.get(0)?,
+                task_id: r.get(1)?,
+                content: r.get(2)?,
+                order_idx: r.get(3)?,
+                completed: r.get::<_, i64>(4)? != 0,
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| RepoError::NotFound(format!("step {id}")))
 }
 
 pub fn update_step(
-    _conn: &Connection,
-    _id: i64,
-    _input: UpdateStepInput,
+    conn: &Connection,
+    id: i64,
+    input: UpdateStepInput,
 ) -> Result<Step, RepoError> {
-    unimplemented!("update_step: GREEN phase")
+    if let Some(c) = input.content.as_deref() {
+        if c.trim().is_empty() {
+            return Err(RepoError::InvalidInput(
+                "step content must not be empty".into(),
+            ));
+        }
+    }
+    let mut sets: Vec<&str> = Vec::new();
+    let mut values: Vec<Box<dyn ToSql>> = Vec::new();
+    if let Some(c) = input.content {
+        sets.push("content = ?");
+        values.push(Box::new(c.trim().to_string()));
+    }
+    if let Some(c) = input.completed {
+        sets.push("completed = ?");
+        values.push(Box::new(c as i32));
+    }
+    if sets.is_empty() {
+        return get_step(conn, id);
+    }
+    let sql = format!("UPDATE steps SET {} WHERE id = ?", sets.join(", "));
+    values.push(Box::new(id));
+    let refs: Vec<&dyn ToSql> = values.iter().map(|b| b.as_ref()).collect();
+    let n = conn.execute(&sql, refs.as_slice())?;
+    if n == 0 {
+        return Err(RepoError::NotFound(format!("step {id}")));
+    }
+    get_step(conn, id)
 }
 
-pub fn delete_step(_conn: &Connection, _id: i64) -> Result<(), RepoError> {
-    unimplemented!("delete_step: GREEN phase")
+pub fn delete_step(conn: &Connection, id: i64) -> Result<(), RepoError> {
+    let n = conn.execute("DELETE FROM steps WHERE id = ?", params![id])?;
+    if n == 0 {
+        return Err(RepoError::NotFound(format!("step {id}")));
+    }
+    Ok(())
 }
 
 pub fn reorder_steps(
-    _conn: &Connection,
-    _task_id: i64,
-    _ordered_step_ids: &[i64],
+    conn: &Connection,
+    task_id: i64,
+    ordered_step_ids: &[i64],
 ) -> Result<(), RepoError> {
-    unimplemented!("reorder_steps: GREEN phase")
+    for (idx, sid) in ordered_step_ids.iter().enumerate() {
+        let n = conn.execute(
+            "UPDATE steps SET order_idx = ? WHERE id = ? AND task_id = ?",
+            params![idx as i32, sid, task_id],
+        )?;
+        if n == 0 {
+            return Err(RepoError::NotFound(format!(
+                "step {sid} in task {task_id}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,8 +1,4 @@
 //! SQLite layer: path resolution, migrations, and connection setup.
-//!
-//! Test-first stub. Functions are intentionally `unimplemented!()` so the
-//! accompanying unit tests fail (RED phase of TDD). The real implementation
-//! lands in the next commit (GREEN phase).
 
 #![allow(dead_code)]
 
@@ -20,21 +16,74 @@ pub enum DbError {
     NoDataDir,
 }
 
-/// Resolve the on-disk DB path. Honors `XDG_DATA_HOME` on Linux,
-/// otherwise falls back to the OS-specific local data dir.
 pub fn db_path() -> Result<PathBuf, DbError> {
-    unimplemented!("db_path: implemented in GREEN phase")
+    let base = if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+        PathBuf::from(xdg)
+    } else {
+        dirs::data_local_dir().ok_or(DbError::NoDataDir)?
+    };
+    Ok(base.join("planner").join("planner.db"))
 }
 
-/// Open (or create) the database at `path`, run migrations, set
-/// owner-only permissions on Unix.
-pub fn open_at(_path: &Path) -> Result<Connection, DbError> {
-    unimplemented!("open_at: implemented in GREEN phase")
+pub fn open_at(path: &Path) -> Result<Connection, DbError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let conn = Connection::open(path)?;
+    apply_pragmas(&conn)?;
+    migrate(&conn)?;
+    #[cfg(unix)]
+    set_owner_only_permissions(path)?;
+    Ok(conn)
 }
 
-/// Convenience: open the default-location DB.
 pub fn open_default() -> Result<Connection, DbError> {
-    unimplemented!("open_default: implemented in GREEN phase")
+    let p = db_path()?;
+    open_at(&p)
+}
+
+fn apply_pragmas(conn: &Connection) -> Result<(), DbError> {
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;\n\
+         PRAGMA foreign_keys = ON;\n\
+         PRAGMA synchronous = NORMAL;",
+    )?;
+    Ok(())
+}
+
+fn migrate(conn: &Connection) -> Result<(), DbError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS tasks (\n\
+           id          INTEGER PRIMARY KEY AUTOINCREMENT,\n\
+           title       TEXT    NOT NULL,\n\
+           description TEXT,\n\
+           priority    INTEGER NOT NULL CHECK(priority BETWEEN 1 AND 99),\n\
+           due_date    TEXT,\n\
+           created_at  TEXT    NOT NULL,\n\
+           updated_at  TEXT    NOT NULL,\n\
+           completed   INTEGER NOT NULL DEFAULT 0\n\
+         );\n\
+         CREATE TABLE IF NOT EXISTS steps (\n\
+           id        INTEGER PRIMARY KEY AUTOINCREMENT,\n\
+           task_id   INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,\n\
+           content   TEXT    NOT NULL,\n\
+           order_idx INTEGER NOT NULL,\n\
+           completed INTEGER NOT NULL DEFAULT 0\n\
+         );\n\
+         CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(priority);\n\
+         CREATE INDEX IF NOT EXISTS idx_tasks_due      ON tasks(due_date);\n\
+         CREATE INDEX IF NOT EXISTS idx_steps_task     ON steps(task_id, order_idx);",
+    )?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn set_owner_only_permissions(path: &Path) -> Result<(), DbError> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut perms = std::fs::metadata(path)?.permissions();
+    perms.set_mode(0o600);
+    std::fs::set_permissions(path, perms)?;
+    Ok(())
 }
 
 #[cfg(test)]
